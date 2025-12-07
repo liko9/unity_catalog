@@ -44,8 +44,9 @@ TableFunction UCTableEntry::GetScanFunction(ClientContext &context, unique_ptr<F
 	// CREATE TMP CREDENTIALS
 	auto &uc_catalog = catalog.Cast<UCCatalog>();
 	if (table_data->storage_location.find("file://") != 0) {
-		uc_catalog.credential_manager->EnsureTableCredentials(context, table_data->table_id, table_data->storage_location,
-		                                          uc_catalog.credentials);
+		uc_catalog.credential_manager->EnsureTableCredentials(
+		    context, table_data->table_id, table_data->storage_location,
+		    uc_catalog.access_mode == AccessMode::READ_ONLY, uc_catalog.credentials);
 	}
 
 	table.InternalAttach(context);
