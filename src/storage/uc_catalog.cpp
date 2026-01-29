@@ -7,14 +7,15 @@
 #include "duckdb/storage/database_size.hpp"
 #include "storage/uc_schema_entry.hpp"
 #include "storage/uc_transaction.hpp"
-#include "duckdb/main/secret/secret_manager.hpp"
+#include "uc_utils.hpp"
 
 namespace duckdb {
 
 UCCatalog::UCCatalog(AttachedDatabase &db_p, const string &internal_name, AttachOptions &attach_options,
                      UCCredentials credentials, const string &default_schema, string catalog_name_p)
     : Catalog(db_p), internal_name(internal_name), access_mode(attach_options.access_mode),
-      credentials(std::move(credentials)), catalog_name(std::move(catalog_name_p)), schemas(*this), default_schema(default_schema) {
+      credentials(std::move(credentials)), catalog_name(std::move(catalog_name_p)), schemas(*this), default_schema(default_schema),
+      credential_manager(make_uniq<UCTableCredentialManager>()) {
 }
 
 UCCatalog::~UCCatalog() = default;
@@ -107,7 +108,14 @@ PhysicalOperator &UCCatalog::PlanInsert(ClientContext &context, PhysicalPlanGene
 	table.InternalAttach(context);
 	// LOAD THE INTERNAL TABLE ENTRY
 	auto internal_catalog = table.GetInternalCatalog();
-	table.RefreshCredentials(context);
+
+	// CREATE TMP CREDENTIALS
+	auto &table_data = table.table_data;
+	if (table_data->storage_location.find("file://") != 0) {
+		credential_manager->EnsureTableCredentials(context, table_data->table_id, table_data->storage_location,
+		                                          credentials);
+	}
+
 	return internal_catalog->PlanInsert(context, planner, op, plan);
 }
 

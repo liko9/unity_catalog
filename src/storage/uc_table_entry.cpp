@@ -9,6 +9,9 @@
 #include "duckdb/catalog/catalog_entry/table_function_catalog_entry.hpp"
 #include "duckdb/parser/tableref/table_function_ref.hpp"
 #include "uc_api.hpp"
+#include "uc_utils.hpp"
+#include <unordered_map>
+#include <chrono>
 
 namespace duckdb {
 
@@ -37,7 +40,14 @@ TableFunction UCTableEntry::GetScanFunction(ClientContext &context, unique_ptr<F
 		throw NotImplementedException("Table '%s' is of unsupported format '%s', ", table_data->name,
 		                              table_data->data_source_format);
 	}
-	table.RefreshCredentials(context);
+
+	// CREATE TMP CREDENTIALS
+	auto &uc_catalog = catalog.Cast<UCCatalog>();
+	if (table_data->storage_location.find("file://") != 0) {
+		uc_catalog.credential_manager->EnsureTableCredentials(context, table_data->table_id, table_data->storage_location,
+		                                          uc_catalog.credentials);
+	}
+
 	table.InternalAttach(context);
 
 	auto &delta_catalog = *table.GetInternalCatalog();
